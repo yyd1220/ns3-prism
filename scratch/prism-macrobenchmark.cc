@@ -742,21 +742,6 @@ PriorityTos(uint32_t level, uint32_t priorityLevels)
     return 0x40; // DSCP CS2.
 }
 
-uint32_t
-CompressedPriorityLevel(double score, double lowScore, double highScore, uint32_t priorityLevels)
-{
-    if (priorityLevels <= 1 || score <= lowScore)
-    {
-        return 0;
-    }
-    if (score >= highScore)
-    {
-        return priorityLevels - 1;
-    }
-    double ratio = (score - lowScore) / std::max(1e-9, highScore - lowScore);
-    return std::min(priorityLevels - 1, static_cast<uint32_t>(std::floor(ratio * priorityLevels)));
-}
-
 std::string
 HostLeafLink(uint32_t leaf)
 {
@@ -785,6 +770,31 @@ LinkWeight(const std::vector<ActiveLinkLoad>& activeLinks, const std::string& li
         }
     }
     return weight;
+}
+
+double
+SpineAggregateWeight(const std::vector<ActiveLinkLoad>& activeLinks, uint32_t spine, double nowSec)
+{
+    const std::string suffix = ":" + std::to_string(spine);
+    double weight = 0.0;
+    for (const ActiveLinkLoad& active : activeLinks)
+    {
+        if (active.startSec <= nowSec && nowSec < active.endSec &&
+            active.link.rfind("leafspine:", 0) == 0 &&
+            active.link.size() >= suffix.size() &&
+            active.link.compare(active.link.size() - suffix.size(), suffix.size(), suffix) == 0)
+        {
+            weight += active.weightedLoad;
+        }
+    }
+    return weight;
+}
+
+double
+SpineTieBreak(uint32_t jobId, uint32_t spine)
+{
+    uint32_t hashed = StableHash(jobId ^ (0x9e3779b9U + spine * 0x85ebca6bU));
+    return static_cast<double>(hashed % 1000) / 1000000.0;
 }
 
 std::set<uint32_t>
@@ -830,6 +840,10 @@ RoutingCost(const std::vector<uint32_t>& workers,
         {
             cost += LinkWeight(activeLinks, LeafSpineLink(leaf, rootSpine), nowSec, epsilon);
         }
+    }
+    if (rootIsSpine)
+    {
+        cost += 0.25 * SpineAggregateWeight(activeLinks, rootSpine, nowSec);
     }
     return cost;
 }
@@ -1078,7 +1092,7 @@ main(int argc, char* argv[])
                                                    }),
                                     activeGpuReservations.end());
 
-        bool predictionAwareMode = mode == "PRISM" || mode == "CruxLite";
+        bool predictionAwareMode = mode == "PRISM";
         plan.predictionAvailable = predictionAwareMode && job.confidence >= 0.0;
         plan.predictionTrusted = plan.predictionAvailable && job.confidence >= confidenceThreshold &&
                                  (job.predictedDeltaSec <= 0.0 || job.predictedDeltaSec <= proactiveLookaheadSec);
@@ -1217,7 +1231,7 @@ main(int argc, char* argv[])
             plan.workers = capacityAware(BuildWorkers(job.srcNode, plan.psHost, job.numWorkers, hostCount));
         }
 
-        if (!scheduleReplay && (mode == "PRISM" || mode == "CruxLite") && plan.predictionTrusted)
+        if (!scheduleReplay && mode == "PRISM" && plan.predictionTrusted)
         {
             std::vector<std::vector<uint32_t>> candidateSets;
             if (!plan.workers.empty())
@@ -1266,6 +1280,10 @@ main(int argc, char* argv[])
                     {
                         cIna += 0.001 * static_cast<double>(predictedGpuDemand);
                     }
+                    if (rootIsSpine)
+                    {
+                        cRouting += SpineTieBreak(job.jobId, rootId);
+                    }
                     double totalCost = alphaPlacement * cPlacement + betaRouting * cRouting + gammaIna * cIna;
                     if (totalCost < bestCost)
                     {
@@ -1288,13 +1306,6 @@ main(int argc, char* argv[])
                 }
             }
         }
-        else if (!scheduleReplay && mode == "PRISM" && plan.predictionAvailable && !plan.predictionTrusted)
-        {
-            uint32_t firstLeaf = LeafOfHost(job.srcNode, hostsPerLeaf);
-            plan.workers = capacityAware(
-                BuildGreedyWorkers(firstLeaf, plan.psHost, job.numWorkers, hostCount, hostsPerLeaf, leafLoad));
-        }
-
         if (!scheduleReplay && plan.workers.size() < job.numWorkers)
         {
             std::vector<uint32_t> preferred = plan.workers;
@@ -1363,19 +1374,10 @@ main(int argc, char* argv[])
         }
         else if (mode == "PRISM")
         {
-            if (plan.predictionTrusted || plan.decisionMode == "PROACTIVE_DELAY")
+            if (plan.predictionAvailable)
             {
-                double score = job.intensity * std::max(0.0, job.confidence);
-                if (job.numWorkers <= 8 || job.totalGpu <= 32)
-                {
-                    score += 2.0;
-                }
-                if (predictedGpuDemand >= 128)
-                {
-                    score += 1.0;
-                }
-                plan.priorityLevel = CompressedPriorityLevel(score, 1.0, 12.0, priorityLevels);
-                plan.tos = honorTraceTos && traceTos != 0 ? traceTos : PriorityTos(plan.priorityLevel, priorityLevels);
+                plan.priorityLevel = priorityLevels - 1;
+                plan.tos = PriorityTos(plan.priorityLevel, priorityLevels);
             }
             else
             {
@@ -1430,7 +1432,7 @@ main(int argc, char* argv[])
                                               }),
                                activeSpines.end());
 
-            if ((mode == "PRISM" || mode == "CruxLite") && plan.predictionTrusted)
+            if (mode == "PRISM" && plan.predictionTrusted)
             {
                 if (plan.rootIsSpine)
                 {

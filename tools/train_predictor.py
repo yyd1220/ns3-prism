@@ -51,7 +51,7 @@ def sampler_weights(dataset: LingjunSequenceDataset, indices: list[int]) -> list
         bucket = int(sample["y_demand_bucket"].item())
         weight = 1.0 / math.sqrt(counts[bucket])
         if float(sample["y_large_gpu"].item()) > 0.5:
-            weight *= 10.0
+            weight *= 2.0
         weights.append(weight)
     return weights
 
@@ -110,6 +110,7 @@ def evaluate(
         "arrival_mae_min": arrival_abs_err / max(1, total),
         "large_gpu_recall": correct_large / max(1, large_total),
         "large_gpu_precision": correct_large / max(1, large_pred_total),
+        "large_gpu_f1": (2.0 * correct_large) / max(1, large_total + large_pred_total),
         "large_gpu_samples": float(large_total),
     }
 
@@ -229,7 +230,11 @@ def main() -> int:
             args.model_weight,
         )
         metrics = evaluate(model, val_loader, device)
-        score = metrics["demand_bucket_accuracy"] + 0.75 * metrics["large_gpu_recall"] - 0.002 * metrics["total_gpu_mae"]
+        score = (
+            metrics["demand_bucket_accuracy"]
+            + 0.5 * metrics["large_gpu_f1"]
+            - 0.003 * metrics["total_gpu_mae"]
+        )
         if score > best_score:
             best_score = score
             best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}

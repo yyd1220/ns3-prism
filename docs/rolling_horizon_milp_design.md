@@ -52,6 +52,17 @@ Real visible jobs are committed with equality assignment constraints. Synthetic
 predicted jobs are optional soft reservations. The `--delay-penalty` parameter
 controls how strongly the scheduler avoids delaying currently visible jobs.
 
+The implementation commits only the current real arrival at each rolling
+horizon event. Other visible jobs are re-optimized when their own event is
+processed, so stale future decisions cannot reserve capacity after later
+arrivals change the active state.
+
+Candidate generation checks GPU feasibility over the whole candidate interval,
+not only at the candidate start time. The checked points include the candidate
+start and all overlapping active job start/end boundaries. This prevents a
+candidate from starting on an apparently free host and later colliding with an
+already committed delayed job.
+
 ## Replay Path
 
 The workflow is:
@@ -76,3 +87,6 @@ decisions during NS-3 replay.
   static route installation.
 - INA is modeled with root packet sinks plus synthetic downlink broadcast, not a
   custom packet-level aggregation application.
+- `CruxLite` is intentionally non-predictive in the NS-3 baseline path. It uses
+  intensity-aware priority and least-loaded spine/leaf root selection, but it
+  does not enter PRISM's prediction-aware candidate optimization branch.

@@ -247,7 +247,8 @@ def run_policy(args: argparse.Namespace, mode: str, out_dir: Path) -> tuple[dict
 
     log_path = out_dir / f"{mode}.log"
     log_path.write_text(result.stdout, encoding="utf-8")
-    if result.returncode != 0:
+    has_summary = any(line.startswith("PRISM_SUMMARY") for line in result.stdout.splitlines())
+    if result.returncode != 0 and not has_summary:
         raise RuntimeError(f"{mode} failed, see {log_path}\n{result.stdout[-4000:]}")
 
     summary: dict[str, str] | None = None

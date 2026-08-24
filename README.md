@@ -160,8 +160,17 @@ python E:\Prism\ns3-prism\tools\build_lingjun_trace.py --dataset E:\Prism\alibab
 Append Transformer predictions and confidence intervals:
 
 ```powershell
-python E:\Prism\ns3-prism\tools\add_transformer_predictions.py --input E:\Prism\ns3-prism\traces\lingjun_busiest_80.csv --output E:\Prism\ns3-prism\traces\lingjun_busiest_80_predictive.csv --dataset E:\Prism\alibaba-lingjun-dataset-2023 --model E:\Prism\transformer_predictor.pth --device cpu
+python E:\Prism\ns3-prism\tools\train_predictor.py --dataset E:\Prism\alibaba-lingjun-dataset-2023 --out E:\Prism\ns3-prism\models\lingjun_predictor.pt --metrics-out E:\Prism\ns3-prism\models\lingjun_predictor_metrics.json --epochs 30 --final-epochs 0 --batch-size 128 --device cpu
+python E:\Prism\ns3-prism\tools\add_transformer_predictions.py --input E:\Prism\ns3-prism\traces\lingjun_busiest_80.csv --output E:\Prism\ns3-prism\traces\lingjun_busiest_80_predictive.csv --dataset E:\Prism\alibaba-lingjun-dataset-2023 --model E:\Prism\ns3-prism\models\lingjun_predictor.pt --device cpu
 ```
+
+The saved training checkpoint records validation metrics in
+`models/lingjun_predictor_metrics.json`. In the 2026-08-25 CPU training run,
+the Transformer did not reach a low-error validation regime
+(`demand_bucket_accuracy=0.0646`, `total_gpu_mae=47.20`,
+`large_gpu_f1=0.0714`), so the checked-in final experiment keeps the existing
+`lingjun_busiest_80_predictive.csv` instead of overwriting it with this weak
+checkpoint.
 
 Run the standard policy comparison:
 
@@ -192,8 +201,22 @@ python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism
 Run the constrained stress comparison:
 
 ```powershell
-python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80.csv --out-dir E:\Prism\ns3-prism\results\lingjun_busiest_40_stress --modes PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 500Mbps --queue-size 200p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 40 --timeout 240
+python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_predictive.csv --out-dir E:\Prism\ns3-prism\results\lingjun_225m_80_final --modes RollingHorizonPRISM PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 600 --confidence-threshold 0.5 --proactive-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 10
 ```
+
+Final 2026-08-25 Lingjun 225Mbps / 80-job weighted-goodput result:
+
+| Mode | Weighted Goodput | Improvement vs Best Baseline |
+|---|---:|---:|
+| RollingHorizonPRISM | 562.191561 | 11.76% |
+| PRISM | 531.948351 | 5.75% |
+| FirstFit | 197.154873 | -60.81% |
+| Greedy | 312.469946 | -37.88% |
+| ECMP | 459.222528 | -8.71% |
+| RandomRouting | 473.642282 | -5.84% |
+| CruxLite | 503.015784 | 0.00% |
+
+The best baseline in this run is `CruxLite`.
 
 Each run writes raw logs, `summary.csv`, `jobs.csv`, and `REPORT.md` under its
 result directory.

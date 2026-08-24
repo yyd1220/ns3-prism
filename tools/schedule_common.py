@@ -183,11 +183,11 @@ def priority_tos(level: int, config: SchedulerConfig) -> int:
 
 
 def compressed_priority_level(score: float, config: SchedulerConfig) -> int:
-    if config.priority_levels <= 1 or score <= 1.0:
+    if config.priority_levels <= 1 or score <= 2.0:
         return 0
-    if score >= 12.0:
+    if score >= 36.0:
         return config.priority_levels - 1
-    ratio = (score - 1.0) / 11.0
+    ratio = (score - 2.0) / 34.0
     return min(config.priority_levels - 1, int(math.floor(ratio * config.priority_levels)))
 
 
@@ -236,9 +236,32 @@ def _active_link_weights(state: SchedulerState, config: SchedulerConfig) -> dict
     return weights
 
 
+def _spine_aggregate_weight(active: dict[str, float], root_id: int) -> float:
+    suffix = f":{root_id}"
+    return sum(value for link, value in active.items() if link.startswith("leafspine:") and link.endswith(suffix))
+
+
+def _stable_hash(value: int) -> int:
+    value &= 0xFFFFFFFF
+    value ^= value >> 16
+    value = (value * 0x7FEB352D) & 0xFFFFFFFF
+    value ^= value >> 15
+    value = (value * 0x846CA68B) & 0xFFFFFFFF
+    value ^= value >> 16
+    return value & 0xFFFFFFFF
+
+
+def _spine_tie_break(job_id: int, root_id: int) -> float:
+    hashed = _stable_hash(job_id ^ (0x9E3779B9 + root_id * 0x85EBCA6B))
+    return (hashed % 1000) / 1_000_000.0
+
+
 def routing_cost(workers: tuple[int, ...], root_type: str, root_id: int, state: SchedulerState, config: SchedulerConfig) -> float:
     active = _active_link_weights(state, config)
-    return sum(config.epsilon_link + active.get(link, 0.0) for link in _link_names(workers, root_type, root_id, config))
+    cost = sum(config.epsilon_link + active.get(link, 0.0) for link in _link_names(workers, root_type, root_id, config))
+    if root_type == "spine":
+        cost += 0.25 * _spine_aggregate_weight(active, root_id)
+    return cost
 
 
 def ina_cost(root_type: str, job: Job) -> float:
@@ -285,6 +308,36 @@ def _capacity_aware_workers(preferred: Iterable[int], job: Job, used_gpus: dict[
     return tuple(workers)
 
 
+def _workers_fit_interval(
+    workers: tuple[int, ...],
+    job: Job,
+    start_sec: float,
+    state: SchedulerState,
+    config: SchedulerConfig,
+) -> bool:
+    jobs_by_id = {active.job_id: active for active in state.active_jobs}
+    end_sec = start_sec + job.run_sec + config.aggregation_delay_sec + job.run_sec * max(0.0, config.aggregation_ratio)
+    times = {start_sec}
+    for entry in state.active_entries:
+        active_job = jobs_by_id.get(entry.job_id)
+        if active_job is None:
+            continue
+        active_end = entry_end(entry, jobs_by_id, config)
+        if entry.effective_start_sec < end_sec and start_sec < active_end:
+            times.add(max(start_sec, entry.effective_start_sec))
+            times.add(min(end_sec, active_end))
+    candidate_gpw = gpu_per_worker(job, config)
+    candidate_usage: dict[int, int] = {}
+    for worker in workers:
+        candidate_usage[worker] = candidate_usage.get(worker, 0) + candidate_gpw
+    for now in times:
+        used = _used_gpus_at(state.active_entries, jobs_by_id, now, config)
+        for worker, gpus in candidate_usage.items():
+            if used.get(worker, 0) + gpus > config.gpus_per_host:
+                return False
+    return True
+
+
 def _first_fit_preferred(job: Job, config: SchedulerConfig) -> list[int]:
     return [(job.src_node + offset) % config.hosts for offset in range(config.hosts)]
 
@@ -327,6 +380,8 @@ def generate_candidates(job: Job, state: SchedulerState, config: SchedulerConfig
         workers = _capacity_aware_workers(preferred, job, used_gpus, config)
         if len(workers) < job.num_workers:
             continue
+        if not _workers_fit_interval(workers, job, starts[0], state, config):
+            continue
         worker_leafs = {leaf_of_host(worker, config) for worker in workers}
         root_options: list[tuple[str, int]] = []
         if len(worker_leafs) == 1:
@@ -339,14 +394,11 @@ def generate_candidates(job: Job, state: SchedulerState, config: SchedulerConfig
             seen.add(key)
             c_place = placement_cost(workers, config)
             c_route = routing_cost(workers, root_type, root_id, state, config)
+            if root_type == "spine":
+                c_route += _spine_tie_break(job.job_id, root_id)
             c_ina = ina_cost(root_type, job)
             total = config.alpha_placement * c_place + config.beta_routing * c_route + config.gamma_ina * c_ina
-            score = job.intensity * max(0.0, job.confidence)
-            if job.num_workers <= 8 or job.total_gpu <= 32:
-                score += 2.0
-            if (job.predicted_total_gpu or 0) >= 128:
-                score += 1.0
-            priority = compressed_priority_level(score, config)
+            priority = config.priority_levels - 1 if job.confidence >= 0.0 else 0
             entries.append(
                 ScheduleEntry(
                     job_id=job.job_id,

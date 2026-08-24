@@ -1,0 +1,40 @@
+{
+  "validation": {
+    "samples": 1022.0,
+    "demand_bucket_accuracy": 0.06457925636007827,
+    "total_gpu_mae": 47.20156555772994,
+    "arrival_mae_min": 4.1829637575989365,
+    "large_gpu_recall": 0.16666666666666666,
+    "large_gpu_precision": 0.045454545454545456,
+    "large_gpu_f1": 0.07142857142857142,
+    "large_gpu_samples": 18.0
+  },
+  "all_data_after_final_tune": {
+    "samples": 5109.0,
+    "demand_bucket_accuracy": 0.16754746525738892,
+    "total_gpu_mae": 59.29340379722059,
+    "arrival_mae_min": 3.723385961491153,
+    "large_gpu_recall": 0.915,
+    "large_gpu_precision": 0.1844758064516129,
+    "large_gpu_f1": 0.3070469798657718,
+    "large_gpu_samples": 200.0
+  },
+  "seq_len": 32,
+  "epochs": 30,
+  "final_epochs": 0,
+  "demand_buckets": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    48,
+    64,
+    128,
+    256,
+    512,
+    1024
+  ]
+}

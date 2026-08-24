@@ -362,21 +362,18 @@ def generate_schedule(args: argparse.Namespace, gp: object) -> tuple[list[Schedu
             meta["retry_without_predictions"] = "true"
 
         selected_by_id = {entry.job_id: entry for entry in selected}
-        if not selected_by_id:
+        if job.job_id not in selected_by_id:
             selected_by_id[job.job_id] = fallback_entry(job, active_entries, active_jobs, current_time, config)
             meta["fallback_used"] = "true"
 
         newly_committed: list[ScheduleEntry] = []
-        for visible in list(waiting):
-            entry = selected_by_id.get(visible.job_id)
-            if entry is None:
-                continue
-            committed_entry = clone_entry(
-                entry,
-                admission_delay_sec=max(0.0, entry.effective_start_sec - visible.submit_sec),
-            )
-            newly_committed.append(committed_entry)
-            waiting.remove(visible)
+        entry = selected_by_id[job.job_id]
+        committed_entry = clone_entry(
+            entry,
+            admission_delay_sec=max(0.0, entry.effective_start_sec - job.submit_sec),
+        )
+        newly_committed.append(committed_entry)
+        waiting.remove(job)
         for entry in newly_committed:
             committed.append(entry)
             active_entries.append(entry)
