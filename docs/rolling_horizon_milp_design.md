@@ -1,0 +1,78 @@
+# PRISM Rolling-Horizon MILP Design
+
+## Objective
+
+`RollingHorizonPRISM` is the deployable offline control path for the current
+NS-3 simulator. It generates a causal schedule from visible trace events and
+prediction fields, then NS-3 replays the committed decisions through
+`ScheduleReplay`.
+
+`MILPOracle` remains a small-scale clairvoyant upper bound. It may inspect the
+full real trace slice and must not be described as an online scheduler.
+
+## Information Boundary
+
+At each scheduling event, `RollingHorizonPRISM` may use:
+
+- arrived real jobs and the waiting queue
+- active GPU reservations and estimated link load
+- current INA root usage estimates
+- prediction fields already present in the trace
+
+It must not inspect future real jobs directly. Prediction-derived synthetic jobs
+are allowed only when the prediction has enough confidence and a valid positive
+GPU-demand estimate.
+
+## Prediction Handling
+
+Predictions are soft guidance, not ground truth.
+
+- Ignore predictions with missing or invalid GPU demand.
+- Filter predictions by `confidence >= tau` and lookahead horizon.
+- Model accepted predictions as optional synthetic jobs in the MILP.
+- Synthetic jobs use `<= 1` assignment constraints, so the solver may skip them.
+- Synthetic jobs are never written to the final schedule.
+
+This prevents a poorly trained or uncalibrated predictor from forcing real jobs
+to wait for phantom future demand.
+
+## Objective
+
+The candidate-reduced MILP maximizes confidence-weighted benefit minus costs:
+
+```text
+benefit(job, candidate)
+- placement_cost
+- routing_cost
+- ina_cost
+- delay_penalty * admission_delay
+```
+
+Real visible jobs are committed with equality assignment constraints. Synthetic
+predicted jobs are optional soft reservations. The `--delay-penalty` parameter
+controls how strongly the scheduler avoids delaying currently visible jobs.
+
+## Replay Path
+
+The workflow is:
+
+```text
+predictive trace
+  -> rolling_horizon_scheduler.py
+  -> schedule.csv
+  -> prism-macrobenchmark --mode=ScheduleReplay --schedule=<path>
+  -> summary.csv / jobs.csv / REPORT.md
+```
+
+`ScheduleReplay` enforces worker placement, INA root, priority/TOS, effective
+start time, and recorded decision labels. It does not re-optimize policy
+decisions during NS-3 replay.
+
+## Current Modeling Boundaries
+
+- INA root slot/SRAM capacity is represented as a cost term, not a hard
+  per-switch slot constraint.
+- Routing is root-directed using NS-3 global routing, not explicit per-flow
+  static route installation.
+- INA is modeled with root packet sinks plus synthetic downlink broadcast, not a
+  custom packet-level aggregation application.

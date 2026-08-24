@@ -1,0 +1,14 @@
+{
+  "dataset": "E:\\Prism\\alibaba-lingjun-dataset-2023",
+  "output": "E:\\Prism\\ns3-prism\\traces\\lingjun_busiest_80.csv",
+  "jobs": 80,
+  "host_count": 128,
+  "leaf_count": 16,
+  "window_start": "2023-07-27 06:05:00",
+  "window_end": "2023-07-27 12:05:00",
+  "mapped_hosts": 162,
+  "total_gpu": 4840,
+  "mean_rate_gbps": 6.7315392,
+  "max_submit_sec": 18960,
+  "max_run_sec": 333360
+}
