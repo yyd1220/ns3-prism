@@ -60,10 +60,12 @@ def evaluate(
     model: LingjunTransformerPredictor,
     loader: DataLoader,
     device: torch.device,
+    large_threshold: float = 0.80,
 ) -> dict[str, float]:
     model.eval()
     total = 0
     correct_bucket = 0
+    correct_fused_bucket = 0
     correct_large = 0
     large_total = 0
     large_pred_total = 0
@@ -79,18 +81,24 @@ def evaluate(
             y_total_gpu = batch["y_total_gpu"].to(device)
 
             mu, _logvar, demand_logits, large_logits, _model_logits = model(x_cont, x_gpu, x_model)
-            pred_bucket = torch.argmax(demand_logits, dim=-1)
-            pred_large = torch.sigmoid(large_logits) >= 0.45
-            pred_bucket = torch.where(
-                pred_large & (pred_bucket < 9),
-                torch.full_like(pred_bucket, 10),
-                pred_bucket,
+            raw_bucket = torch.argmax(demand_logits, dim=-1)
+            pred_large_head = torch.sigmoid(large_logits) >= large_threshold
+            fused_bucket = torch.where(
+                pred_large_head & (raw_bucket < 9),
+                torch.full_like(raw_bucket, 10),
+                raw_bucket,
             )
-            correct_bucket += (pred_bucket == y_bucket).sum().item()
+            correct_bucket += (raw_bucket == y_bucket).sum().item()
+            correct_fused_bucket += (fused_bucket == y_bucket).sum().item()
             total += y_bucket.numel()
 
             pred_gpu = torch.tensor(
-                [demand_from_bucket(int(value)) for value in pred_bucket.cpu()],
+                [demand_from_bucket(int(value)) for value in raw_bucket.cpu()],
+                dtype=torch.float32,
+                device=device,
+            )
+            fused_gpu = torch.tensor(
+                [demand_from_bucket(int(value)) for value in fused_bucket.cpu()],
                 dtype=torch.float32,
                 device=device,
             )
@@ -106,6 +114,7 @@ def evaluate(
     return {
         "samples": float(total),
         "demand_bucket_accuracy": correct_bucket / max(1, total),
+        "fused_bucket_accuracy": correct_fused_bucket / max(1, total),
         "total_gpu_mae": total_gpu_abs_err / max(1, total),
         "arrival_mae_min": arrival_abs_err / max(1, total),
         "large_gpu_recall": correct_large / max(1, large_total),
@@ -172,8 +181,11 @@ def main() -> int:
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--arrival-weight", type=float, default=0.08)
     parser.add_argument("--demand-weight", type=float, default=1.4)
-    parser.add_argument("--large-weight", type=float, default=1.2)
+    parser.add_argument("--large-weight", type=float, default=0.5)
     parser.add_argument("--model-weight", type=float, default=0.15)
+    parser.add_argument("--balanced", action=argparse.BooleanOptionalAction, default=False)
+    parser.add_argument("--large-threshold", type=float, default=0.80)
+    parser.add_argument("--gpu-only", action=argparse.BooleanOptionalAction, default=True)
     args = parser.parse_args()
 
     random.seed(args.seed)
@@ -181,7 +193,7 @@ def main() -> int:
     torch.set_num_threads(max(1, min(8, torch.get_num_threads())))
     device = torch.device(args.device)
 
-    rows = load_feature_rows(args.dataset)
+    rows = load_feature_rows(args.dataset, gpu_only=args.gpu_only)
     encoders = build_encoders(rows)
     norm = compute_normalization(rows)
     dataset = LingjunSequenceDataset(rows, args.seq_len, encoders, norm)
@@ -191,12 +203,15 @@ def main() -> int:
     split = int(len(dataset) * (1.0 - args.val_fraction))
     train_indices = list(range(split))
     val_indices = list(range(split, len(dataset)))
-    train_sampler = WeightedRandomSampler(
-        sampler_weights(dataset, train_indices),
-        num_samples=len(train_indices),
-        replacement=True,
-    )
-    train_loader = DataLoader(Subset(dataset, train_indices), batch_size=args.batch_size, sampler=train_sampler)
+    if args.balanced:
+        train_sampler = WeightedRandomSampler(
+            sampler_weights(dataset, train_indices),
+            num_samples=len(train_indices),
+            replacement=True,
+        )
+        train_loader = DataLoader(Subset(dataset, train_indices), batch_size=args.batch_size, sampler=train_sampler)
+    else:
+        train_loader = DataLoader(Subset(dataset, train_indices), batch_size=args.batch_size, shuffle=True)
     val_loader = DataLoader(Subset(dataset, val_indices), batch_size=args.batch_size, shuffle=False)
     all_loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=True)
 
@@ -204,7 +219,9 @@ def main() -> int:
         num_gpu_levels=len(encoders.gpu_level_to_id),
         num_models=len(encoders.model_to_id),
     ).to(device)
-    ce_demand = nn.CrossEntropyLoss(weight=demand_class_weights(dataset, train_indices).to(device))
+    ce_demand = nn.CrossEntropyLoss(
+        weight=demand_class_weights(dataset, train_indices).to(device) if args.balanced else None
+    )
     large_count = sum(float(dataset[idx]["y_large_gpu"].item()) > 0.5 for idx in train_indices)
     non_large_count = max(1, len(train_indices) - large_count)
     pos_weight = torch.tensor([non_large_count / max(1, large_count)], dtype=torch.float32, device=device)
@@ -229,10 +246,10 @@ def main() -> int:
             args.large_weight,
             args.model_weight,
         )
-        metrics = evaluate(model, val_loader, device)
+        metrics = evaluate(model, val_loader, device, args.large_threshold)
         score = (
             metrics["demand_bucket_accuracy"]
-            + 0.5 * metrics["large_gpu_f1"]
+            + 0.25 * metrics["large_gpu_f1"]
             - 0.003 * metrics["total_gpu_mae"]
         )
         if score > best_score:
@@ -277,13 +294,16 @@ def main() -> int:
                 print(f"final_epoch={epoch:03d} loss={loss:.4f}", flush=True)
 
     all_eval_loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False)
-    final_metrics = evaluate(model, all_eval_loader, device)
+    final_metrics = evaluate(model, all_eval_loader, device, args.large_threshold)
     metrics_payload = {
         "validation": best_metrics,
         "all_data_after_final_tune": final_metrics,
         "seq_len": args.seq_len,
         "epochs": args.epochs,
         "final_epochs": args.final_epochs,
+        "balanced_training": args.balanced,
+        "large_threshold": args.large_threshold,
+        "gpu_only": args.gpu_only,
         "demand_buckets": list(GPU_DEMAND_BUCKETS),
     }
 

@@ -157,20 +157,18 @@ Build a trace from the busiest six-hour GPU-job window:
 python E:\Prism\ns3-prism\tools\build_lingjun_trace.py --dataset E:\Prism\alibaba-lingjun-dataset-2023 --out E:\Prism\ns3-prism\traces\lingjun_busiest_80.csv --hosts 128 --leafs 16 --window-hours 6 --max-jobs 80
 ```
 
-Append Transformer predictions and confidence intervals:
+Train the recommended GPU-only empirical predictor and append calibrated
+prediction fields:
 
 ```powershell
-python E:\Prism\ns3-prism\tools\train_predictor.py --dataset E:\Prism\alibaba-lingjun-dataset-2023 --out E:\Prism\ns3-prism\models\lingjun_predictor.pt --metrics-out E:\Prism\ns3-prism\models\lingjun_predictor_metrics.json --epochs 30 --final-epochs 0 --batch-size 128 --device cpu
-python E:\Prism\ns3-prism\tools\add_transformer_predictions.py --input E:\Prism\ns3-prism\traces\lingjun_busiest_80.csv --output E:\Prism\ns3-prism\traces\lingjun_busiest_80_predictive.csv --dataset E:\Prism\alibaba-lingjun-dataset-2023 --model E:\Prism\ns3-prism\models\lingjun_predictor.pt --device cpu
+python E:\Prism\ns3-prism\tools\train_empirical_predictor.py --dataset E:\Prism\alibaba-lingjun-dataset-2023 --out E:\Prism\ns3-prism\models\lingjun_empirical_predictor.json --metrics-out E:\Prism\ns3-prism\models\lingjun_empirical_predictor_metrics.json --gpu-only
+python E:\Prism\ns3-prism\tools\add_empirical_predictions.py --dataset E:\Prism\alibaba-lingjun-dataset-2023 --model E:\Prism\ns3-prism\models\lingjun_empirical_predictor.json --input E:\Prism\ns3-prism\traces\lingjun_busiest_80.csv --output E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --causal-prefix --gpu-only
 ```
 
-The saved training checkpoint records validation metrics in
-`models/lingjun_predictor_metrics.json`. In the 2026-08-25 CPU training run,
-the Transformer did not reach a low-error validation regime
-(`demand_bucket_accuracy=0.0646`, `total_gpu_mae=47.20`,
-`large_gpu_f1=0.0714`), so the checked-in final experiment keeps the existing
-`lingjun_busiest_80_predictive.csv` instead of overwriting it with this weak
-checkpoint.
+Prediction training must use the same GPU-only job stream as
+`build_lingjun_trace.py`. The empirical predictor currently outperforms the
+Transformer checkpoint on validation and on the selected 80-job trace. Details
+are recorded in `docs/prediction_optimization.md`.
 
 Run the standard policy comparison:
 

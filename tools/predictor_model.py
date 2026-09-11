@@ -39,7 +39,7 @@ def _float(row: dict[str, str], key: str, default: float = 0.0) -> float:
         return default
 
 
-def load_feature_rows(dataset: Path) -> list[dict[str, object]]:
+def load_feature_rows(dataset: Path, gpu_only: bool = False) -> list[dict[str, object]]:
     path = dataset / "data" / "job_features.csv"
     with path.open(newline="", encoding="utf-8") as handle:
         raw_rows = list(csv.DictReader(handle))
@@ -48,15 +48,19 @@ def load_feature_rows(dataset: Path) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
     prev_submit = None
     for raw in raw_rows:
+        total_gpu = max(0.0, _float(raw, "total_gpu", 0.0))
+        worker_count = max(0.0, _float(raw, "worker_count", 0.0))
+        run_time = max(0.0, _float(raw, "run_time_min", 0.0))
+        if gpu_only and (
+            raw.get("has_gpu") != "True" or total_gpu <= 0.0 or worker_count <= 0.0 or run_time <= 0.0
+        ):
+            continue
         submit_ts = _float(raw, "submit_ts")
         inter_arrival = _float(raw, "inter_arrival_min", 0.0)
         if prev_submit is not None and inter_arrival <= 0.0:
             inter_arrival = max(0.0, (submit_ts - prev_submit) / 60.0)
         prev_submit = submit_ts
 
-        total_gpu = max(0.0, _float(raw, "total_gpu", 0.0))
-        worker_count = max(0.0, _float(raw, "worker_count", 0.0))
-        run_time = max(0.0, _float(raw, "run_time_min", 0.0))
         hour = int(_float(raw, "hour_of_day", 0.0)) % 24
         day = int(_float(raw, "day_of_week", 0.0)) % 7
         model = str(raw.get("model") or "unknown")
@@ -71,6 +75,8 @@ def load_feature_rows(dataset: Path) -> list[dict[str, object]]:
                 "worker_count": worker_count,
                 "worker_log": math.log1p(worker_count),
                 "run_time_log": math.log1p(run_time),
+                "hour": hour,
+                "day": day,
                 "hour_sin": math.sin(2.0 * math.pi * hour / 24.0),
                 "hour_cos": math.cos(2.0 * math.pi * hour / 24.0),
                 "day_sin": math.sin(2.0 * math.pi * day / 7.0),

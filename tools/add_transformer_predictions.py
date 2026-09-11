@@ -86,7 +86,7 @@ def load_checkpoint(path: Path, device: str) -> tuple[LingjunTransformerPredicto
 def add_predictions(args: argparse.Namespace) -> None:
     model, encoders, norm, checkpoint_seq_len = load_checkpoint(args.model, args.device)
     seq_len = args.seq_len or checkpoint_seq_len
-    rows_by_time = load_feature_rows(args.dataset)
+    rows_by_time = load_feature_rows(args.dataset, gpu_only=args.gpu_only)
     id_to_index = {str(row["id"]): idx for idx, row in enumerate(rows_by_time)}
 
     with args.input.open(newline="", encoding="utf-8") as handle:
@@ -193,6 +193,7 @@ def main() -> None:
     parser.add_argument("--model-weight", type=float, default=0.15)
     parser.add_argument("--large-threshold", type=float, default=0.45)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--gpu-only", action=argparse.BooleanOptionalAction, default=True)
     args = parser.parse_args()
     add_predictions(args)
 

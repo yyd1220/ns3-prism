@@ -1,27 +1,32 @@
 {
   "validation": {
-    "samples": 1022.0,
-    "demand_bucket_accuracy": 0.06457925636007827,
-    "total_gpu_mae": 47.20156555772994,
-    "arrival_mae_min": 4.1829637575989365,
-    "large_gpu_recall": 0.16666666666666666,
-    "large_gpu_precision": 0.045454545454545456,
-    "large_gpu_f1": 0.07142857142857142,
-    "large_gpu_samples": 18.0
+    "samples": 415.0,
+    "demand_bucket_accuracy": 0.3710843373493976,
+    "fused_bucket_accuracy": 0.3710843373493976,
+    "total_gpu_mae": 33.57590361445783,
+    "arrival_mae_min": 6.099979042145143,
+    "large_gpu_recall": 0.09523809523809523,
+    "large_gpu_precision": 0.3333333333333333,
+    "large_gpu_f1": 0.14814814814814814,
+    "large_gpu_samples": 21.0
   },
   "all_data_after_final_tune": {
-    "samples": 5109.0,
-    "demand_bucket_accuracy": 0.16754746525738892,
-    "total_gpu_mae": 59.29340379722059,
-    "arrival_mae_min": 3.723385961491153,
-    "large_gpu_recall": 0.915,
-    "large_gpu_precision": 0.1844758064516129,
-    "large_gpu_f1": 0.3070469798657718,
-    "large_gpu_samples": 200.0
+    "samples": 2071.0,
+    "demand_bucket_accuracy": 0.37035248672139065,
+    "fused_bucket_accuracy": 0.37276677933365526,
+    "total_gpu_mae": 35.42201834862385,
+    "arrival_mae_min": 4.262984927410898,
+    "large_gpu_recall": 0.017341040462427744,
+    "large_gpu_precision": 0.375,
+    "large_gpu_f1": 0.03314917127071823,
+    "large_gpu_samples": 173.0
   },
   "seq_len": 32,
   "epochs": 30,
   "final_epochs": 0,
+  "balanced_training": false,
+  "large_threshold": 0.8,
+  "gpu_only": true,
   "demand_buckets": [
     0,
     1,
