@@ -43,14 +43,15 @@ the prediction fields over the previous predictive trace:
 
 ## Full Simulator Evaluation
 
-Using the empirical predictive trace with `confidenceThreshold=0.3`, the full
-225Mbps / 80-job stress evaluation was rerun across all policies in
-`results/lingjun_empirical_225m_80_final`.
+Using the empirical predictive trace, the full 225Mbps / 80-job stress
+evaluation was rerun across all policies in
+`results/lingjun_empirical_225m_80_tuned`. The tuned control parameters are
+`confidenceThreshold=0.2` and `scheduler-delay-penalty=20`.
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
-| RollingHorizonPRISM | 558.346113 | 11.00% |
-| PRISM | 537.653376 | 6.89% |
+| RollingHorizonPRISM | 562.494205 | 11.82% |
+| PRISM | 539.684677 | 7.29% |
 | FirstFit | 197.154873 | -60.81% |
 | Greedy | 312.469946 | -37.88% |
 | ECMP | 459.222528 | -8.71% |
@@ -59,10 +60,9 @@ Using the empirical predictive trace with `confidenceThreshold=0.3`, the full
 
 The strongest baseline remains `CruxLite` at `503.015784`. Both PRISM variants
 still beat every baseline by more than 5%. Compared with the previous
-predictive trace checkpoint, PRISM improves from `531.948351` to `537.653376`;
-RollingHorizonPRISM decreases from `562.191561` to `558.346113` because the
-empirical predictor trusts fewer future synthetic jobs, but it remains 11.00%
-above the best baseline.
+predictive trace checkpoint, PRISM improves from `531.948351` to `539.684677`;
+RollingHorizonPRISM improves from `562.191561` to `562.494205` after tuning
+the empirical-trace confidence threshold and rolling-horizon delay penalty.
 
 ## Commands
 

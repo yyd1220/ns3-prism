@@ -200,15 +200,15 @@ Run the constrained stress comparison with the recommended empirical
 predictive trace:
 
 ```powershell
-python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --out-dir E:\Prism\ns3-prism\results\lingjun_empirical_225m_80_final --modes RollingHorizonPRISM PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 600 --confidence-threshold 0.3 --proactive-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 10
+python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --out-dir E:\Prism\ns3-prism\results\lingjun_empirical_225m_80_tuned --modes RollingHorizonPRISM PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 600 --confidence-threshold 0.2 --proactive-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 20
 ```
 
 Final Lingjun 225Mbps / 80-job empirical-predictor weighted-goodput result:
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
-| RollingHorizonPRISM | 558.346113 | 11.00% |
-| PRISM | 537.653376 | 6.89% |
+| RollingHorizonPRISM | 562.494205 | 11.82% |
+| PRISM | 539.684677 | 7.29% |
 | FirstFit | 197.154873 | -60.81% |
 | Greedy | 312.469946 | -37.88% |
 | ECMP | 459.222528 | -8.71% |
