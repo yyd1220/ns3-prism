@@ -196,18 +196,19 @@ Run a mixed comparison including scheduler-generated schedules:
 python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_predictive.csv --out-dir E:\Prism\ns3-prism\results\rh_oracle_comparison --modes RollingHorizonPRISM MILPOracle PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 25Gbps --spine-rate 2Gbps --queue-size 2000p --packet-size 4096 --time-scale 0.0001 --rate-scale 0.08 --sim-limit 10 --stop-slack 0.5 --max-jobs 10 --timeout 240 --confidence-threshold 0.5 --proactive-lookahead-sec 60 --scheduler-time-limit-sec 5 --oracle-time-limit-sec 30 --oracle-max-delay-sec 1
 ```
 
-Run the constrained stress comparison:
+Run the constrained stress comparison with the recommended empirical
+predictive trace:
 
 ```powershell
-python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_predictive.csv --out-dir E:\Prism\ns3-prism\results\lingjun_225m_80_final --modes RollingHorizonPRISM PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 600 --confidence-threshold 0.5 --proactive-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 10
+python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --out-dir E:\Prism\ns3-prism\results\lingjun_empirical_225m_80_final --modes RollingHorizonPRISM PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 600 --confidence-threshold 0.3 --proactive-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 10
 ```
 
-Final 2026-08-25 Lingjun 225Mbps / 80-job weighted-goodput result:
+Final Lingjun 225Mbps / 80-job empirical-predictor weighted-goodput result:
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
-| RollingHorizonPRISM | 562.191561 | 11.76% |
-| PRISM | 531.948351 | 5.75% |
+| RollingHorizonPRISM | 558.346113 | 11.00% |
+| PRISM | 537.653376 | 6.89% |
 | FirstFit | 197.154873 | -60.81% |
 | Greedy | 312.469946 | -37.88% |
 | ECMP | 459.222528 | -8.71% |
@@ -215,6 +216,9 @@ Final 2026-08-25 Lingjun 225Mbps / 80-job weighted-goodput result:
 | CruxLite | 503.015784 | 0.00% |
 
 The best baseline in this run is `CruxLite`.
+
+The earlier predictive-trace checkpoint remains tagged as
+`baseline-lingjun-225m-80-final` for historical comparison.
 
 Each run writes raw logs, `summary.csv`, `jobs.csv`, and `REPORT.md` under its
 result directory.

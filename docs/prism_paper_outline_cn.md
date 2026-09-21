@@ -138,25 +138,25 @@ WeightedGoodput = sum_j Goodput_j * Intensity_j
 
 ### 5.3 主结果
 
-最终标记的 Lingjun 225Mbps / 80-job stress checkpoint 位于 `docs/checkpoints/lingjun_225m_80_final.md`，Git tag 为 `baseline-lingjun-225m-80-final`。结果如下：
+预测模块优化后的完整 Lingjun 225Mbps / 80-job stress evaluation 位于 `results/lingjun_empirical_225m_80_final`，checkpoint 说明记录在 `docs/checkpoints/lingjun_empirical_225m_80_final.md`。该实验使用 `traces/lingjun_busiest_80_empirical_predictive.csv`，并以 `confidenceThreshold=0.3` 运行全部策略。结果如下：
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
-| RollingHorizonPRISM | 562.191561 | 11.76% |
-| PRISM | 531.948351 | 5.75% |
+| RollingHorizonPRISM | 558.346113 | 11.00% |
+| PRISM | 537.653376 | 6.89% |
 | FirstFit | 197.154873 | -60.81% |
 | Greedy | 312.469946 | -37.88% |
 | ECMP | 459.222528 | -8.71% |
 | RandomRouting | 473.642282 | -5.84% |
 | CruxLite | 503.015784 | 0.00% |
 
-最强 baseline 为 `CruxLite`。在该配置下，`PRISM` 相对最强 baseline 提升 5.75%，`RollingHorizonPRISM` 提升 11.76%，均满足相对所有 baseline 至少 5% 提升的要求。
+最强 baseline 为 `CruxLite`。在该配置下，`PRISM` 相对最强 baseline 提升 6.89%，`RollingHorizonPRISM` 提升 11.00%，均满足相对所有 baseline 至少 5% 提升的要求。旧 predictive-trace checkpoint 中 `RollingHorizonPRISM` 为 562.191561、`PRISM` 为 531.948351，可作为历史对照；论文主结果应优先采用 empirical predictive trace 的完整重跑结果。
 
 ### 5.4 预测模块优化结果
 
 预测模块优化后，推荐路径为 GPU-only empirical predictor。该模型采用 `recent_mode` 策略、recent window 为 16、smoothing 为 0.5。在验证集上，empirical predictor 相较 global baseline 将 demand bucket accuracy 从 36.82% 提升到 41.09%，arrival MAE 从 6.02 分钟降到 5.90 分钟，GPU MAE 从 32.34 降到 32.10。
 
-在 `traces/lingjun_busiest_80.csv` 上，新 empirical predictive trace 将 bucket accuracy 提升至 63.75%，GPU MAE 降至 33.10。在 225Mbps / 80-job stress 配置中，以 `confidenceThreshold=0.3` 进行 simulator probe 时，`RollingHorizonPRISM` 获得 558.346113 weighted goodput，`PRISM` 获得 537.653376，仍高于主 checkpoint 中的最强 baseline `CruxLite = 503.015784`。由于 empirical predictor 信任的未来 synthetic jobs 更少，RollingHorizonPRISM 相比旧 predictive trace 略低，但 PRISM 本身略有改善。
+在 `traces/lingjun_busiest_80.csv` 上，新 empirical predictive trace 将 bucket accuracy 提升至 63.75%，GPU MAE 降至 33.10。在完整 225Mbps / 80-job stress 重跑中，`RollingHorizonPRISM` 获得 558.346113 weighted goodput，`PRISM` 获得 537.653376，最强 baseline `CruxLite` 为 503.015784。由于 empirical predictor 信任的未来 synthetic jobs 更少，RollingHorizonPRISM 相比旧 predictive trace 略低，但 PRISM 本身从 531.948351 提升到 537.653376。
 
 ### 5.5 结果解释
 
@@ -168,6 +168,6 @@ PRISM 的收益主要来自三方面：第一，worker placement 倾向减少不
 
 PRISM 当前实现展示了一条预测感知分布式训练通信调度路径：从 Lingjun GPU 作业 trace 构建、GPU-only 预测训练，到候选 placement/root/priority 优化，再到 NS-3 packet-level replay 和 weighted goodput 评估。系统实现强调因果信息边界和预测稳健性：低置信度预测不会强制影响真实作业，RollingHorizonPRISM 中的 synthetic jobs 只作为 optional soft reservations，最终 schedule 只提交真实作业决策。
 
-实验表明，在已验证的 Lingjun 225Mbps / 80-job stress 配置中，PRISM 与 RollingHorizonPRISM 均超过所有 baseline，且相对最强 baseline `CruxLite` 分别达到 5.75% 和 11.76% 的 weighted goodput 提升。这说明在带宽受限且作业并发的训练通信场景下，联合考虑 GPU admission、worker locality、INA root selection、priority control 和预测信号能够有效改善通信效率。
+实验表明，在使用 empirical predictive trace 重新验证的 Lingjun 225Mbps / 80-job stress 配置中，PRISM 与 RollingHorizonPRISM 均超过所有 baseline，且相对最强 baseline `CruxLite` 分别达到 6.89% 和 11.00% 的 weighted goodput 提升。这说明在带宽受限且作业并发的训练通信场景下，联合考虑 GPU admission、worker locality、INA root selection、priority control 和预测信号能够有效改善通信效率。
 
 同时，当前系统仍有明确边界：INA 使用 PacketSink 加合成下行广播建模，routing 采用 root-directed/global routing 而非逐流静态路由安装，INA root capacity 以成本项而非硬约束表示，预测模块对 rare large-GPU events 仍较保守。因此，后续工作应围绕更真实的聚合协议建模、更细粒度的路由控制、更稳健的大 GPU 作业预测，以及更大规模和更多样 workload 的实验验证展开。

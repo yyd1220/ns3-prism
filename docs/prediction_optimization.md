@@ -41,21 +41,28 @@ the prediction fields over the previous predictive trace:
 | `lingjun_busiest_80_predictive.csv` | 0.337500 | 46.100000 | 80 |
 | `lingjun_busiest_80_empirical_predictive.csv` | 0.637500 | 33.100000 | 13 at tau=0.5 |
 
-## Simulator Probe
+## Full Simulator Evaluation
 
-Using the empirical predictive trace with `confidenceThreshold=0.3` on the
-validated 225Mbps / 80-job stress configuration:
+Using the empirical predictive trace with `confidenceThreshold=0.3`, the full
+225Mbps / 80-job stress evaluation was rerun across all policies in
+`results/lingjun_empirical_225m_80_final`.
 
-| Mode | Weighted Goodput |
-|---|---:|
-| RollingHorizonPRISM | 558.346113 |
-| PRISM | 537.653376 |
+| Mode | Weighted Goodput | Improvement vs Best Baseline |
+|---|---:|---:|
+| RollingHorizonPRISM | 558.346113 | 11.00% |
+| PRISM | 537.653376 | 6.89% |
+| FirstFit | 197.154873 | -60.81% |
+| Greedy | 312.469946 | -37.88% |
+| ECMP | 459.222528 | -8.71% |
+| RandomRouting | 473.642282 | -5.84% |
+| CruxLite | 503.015784 | 0.00% |
 
-The strongest baseline from the validated checkpoint remains `CruxLite` at
-`503.015784`, so both PRISM variants still beat every baseline. PRISM improves
-slightly over the previous predictive trace; RollingHorizonPRISM remains
-strong but is slightly below the previous run because the empirical predictor
-trusts fewer future synthetic jobs.
+The strongest baseline remains `CruxLite` at `503.015784`. Both PRISM variants
+still beat every baseline by more than 5%. Compared with the previous
+predictive trace checkpoint, PRISM improves from `531.948351` to `537.653376`;
+RollingHorizonPRISM decreases from `562.191561` to `558.346113` because the
+empirical predictor trusts fewer future synthetic jobs, but it remains 11.00%
+above the best baseline.
 
 ## Commands
 
