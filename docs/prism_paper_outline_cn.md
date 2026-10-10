@@ -143,6 +143,7 @@ WeightedGoodput = sum_j Goodput_j * Intensity_j
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
 | RollingHorizonPRISM | 562.494205 | 11.82% |
+| OraclePRISM | 558.578255 | 11.05% |
 | PRISM | 539.684677 | 7.29% |
 | FirstFit | 197.154873 | -60.81% |
 | Greedy | 312.469946 | -37.88% |
@@ -150,7 +151,7 @@ WeightedGoodput = sum_j Goodput_j * Intensity_j
 | RandomRouting | 473.642282 | -5.84% |
 | CruxLite | 503.015784 | 0.00% |
 
-最强 baseline 为 `CruxLite`。在该配置下，`PRISM` 相对最强 baseline 提升 7.29%，`RollingHorizonPRISM` 提升 11.82%，均满足相对所有 baseline 至少 5% 提升的要求。旧 predictive-trace checkpoint 中 `RollingHorizonPRISM` 为 562.191561、`PRISM` 为 531.948351，可作为历史对照；论文主结果应优先采用 empirical predictive trace 的 tuned 完整重跑结果。
+最强 baseline 为 `CruxLite`。在该配置下，`PRISM` 相对最强 baseline 提升 7.29%，`OraclePRISM` 提升 11.05%，`RollingHorizonPRISM` 提升 11.82%，均满足相对所有 baseline 至少 5% 提升的要求。旧 predictive-trace checkpoint 中 `RollingHorizonPRISM` 为 562.191561、`PRISM` 为 531.948351，可作为历史对照；论文主结果应优先采用 empirical predictive trace 的 tuned 完整重跑结果。
 
 ### 5.4 预测模块优化结果
 
@@ -168,14 +169,16 @@ PRISM 的收益主要来自三方面：第一，worker placement 倾向减少不
 
 为区分预测误差与 PRISM 调度机制本身的影响，可以引入 `OraclePRISM` 作为背景实验。`OraclePRISM` 不使用预测模块，而是在 PRISM 的 lookahead window 内直接读取 trace 中真实未来作业，并将这些真实未来作业作为 optional soft reservations 参与候选优化；调度器仍然只提交当前到达的真实作业，因此它不是 `MILPOracle` 式全局离线最优。
 
-在 `results/oracle_prism_lookahead60_225m_80_background` 中，`OraclePRISM` 使用与主实验相同的 80-job Lingjun stress 配置，并设置 Oracle lookahead 为 60 秒。结果如下：
+在 `results/lingjun_empirical_225m_80_tuned_with_oracle` 中，`OraclePRISM` 被放入完整比较表，并使用与主实验相同的 80-job Lingjun stress 配置，Oracle lookahead 设置为 60 秒。结果排序如下：
 
-| Mode | Weighted Goodput | Relative To PRISM |
-|---|---:|---:|
-| OraclePRISM | 558.578255 | 1.035007 |
-| PRISM | 539.684677 | 1.000000 |
+| Mode | Weighted Goodput | Improvement vs Best Baseline | Relative To PRISM |
+|---|---:|---:|---:|
+| RollingHorizonPRISM | 562.494205 | 11.82% | 1.042262 |
+| OraclePRISM | 558.578255 | 11.05% | 1.035007 |
+| PRISM | 539.684677 | 7.29% | 1.000000 |
+| CruxLite | 503.015784 | 0.00% | 0.932055 |
 
-该结果说明，在相同 PRISM-style 调度框架下，将 learned prediction 替换为 lookahead window 内的真实未来作业信息可带来约 3.50% 的额外 weighted goodput。这一实验可作为预测模块质量的背景对照，而不应被表述为可部署策略或全局最优上界。
+该结果说明，在相同 PRISM-style 调度框架下，将 learned prediction 替换为 lookahead window 内的真实未来作业信息可带来约 3.50% 的额外 weighted goodput。`OraclePRISM` 位于 `RollingHorizonPRISM` 和 `PRISM` 之间，说明预测质量仍影响 PRISM 决策，但 rolling-horizon 调度带来的收益并不完全等价于“知道未来作业”。这一实验可作为预测模块质量的背景对照，而不应被表述为可部署策略或全局最优上界。
 
 ## 6. Conclusion
 

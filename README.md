@@ -204,15 +204,21 @@ window at 60 seconds but replaces prediction-derived synthetic jobs with real
 future jobs from the trace:
 
 ```powershell
-python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --out-dir E:\Prism\ns3-prism\results\oracle_prism_lookahead60_225m_80_background --modes OraclePRISM PRISM --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 600 --confidence-threshold 0.2 --proactive-lookahead-sec 60 --oracle-prism-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 20
+python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --out-dir E:\Prism\ns3-prism\results\lingjun_empirical_225m_80_tuned_with_oracle --modes OraclePRISM RollingHorizonPRISM PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 600 --confidence-threshold 0.2 --proactive-lookahead-sec 60 --oracle-prism-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 20
 ```
 
-OraclePRISM background result:
+OraclePRISM full comparison result:
 
-| Mode | Weighted Goodput | Relative To PRISM |
+| Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
-| OraclePRISM | 558.578255 | 1.035007 |
-| PRISM | 539.684677 | 1.000000 |
+| RollingHorizonPRISM | 562.494205 | 11.82% |
+| OraclePRISM | 558.578255 | 11.05% |
+| PRISM | 539.684677 | 7.29% |
+| CruxLite | 503.015784 | 0.00% |
+| RandomRouting | 473.642282 | -5.84% |
+| ECMP | 459.222528 | -8.71% |
+| Greedy | 312.469946 | -37.88% |
+| FirstFit | 197.154873 | -60.81% |
 
 Run the constrained stress comparison with the recommended empirical
 predictive trace:
@@ -226,6 +232,7 @@ Final Lingjun 225Mbps / 80-job empirical-predictor weighted-goodput result:
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
 | RollingHorizonPRISM | 562.494205 | 11.82% |
+| OraclePRISM | 558.578255 | 11.05% |
 | PRISM | 539.684677 | 7.29% |
 | FirstFit | 197.154873 | -60.81% |
 | Greedy | 312.469946 | -37.88% |

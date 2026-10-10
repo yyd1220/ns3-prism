@@ -45,12 +45,13 @@ the prediction fields over the previous predictive trace:
 
 Using the empirical predictive trace, the full 225Mbps / 80-job stress
 evaluation was rerun across all policies in
-`results/lingjun_empirical_225m_80_tuned`. The tuned control parameters are
-`confidenceThreshold=0.2` and `scheduler-delay-penalty=20`.
+`results/lingjun_empirical_225m_80_tuned_with_oracle`. The tuned control
+parameters are `confidenceThreshold=0.2` and `scheduler-delay-penalty=20`.
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
 | RollingHorizonPRISM | 562.494205 | 11.82% |
+| OraclePRISM | 558.578255 | 11.05% |
 | PRISM | 539.684677 | 7.29% |
 | FirstFit | 197.154873 | -60.81% |
 | Greedy | 312.469946 | -37.88% |
@@ -63,6 +64,9 @@ still beat every baseline by more than 5%. Compared with the previous
 predictive trace checkpoint, PRISM improves from `531.948351` to `539.684677`;
 RollingHorizonPRISM improves from `562.191561` to `562.494205` after tuning
 the empirical-trace confidence threshold and rolling-horizon delay penalty.
+`OraclePRISM` sits between these two variants: it improves over PRISM by 3.50%
+when learned predictions are replaced by real future jobs inside the 60-second
+lookahead window, but remains slightly below RollingHorizonPRISM.
 
 ## Commands
 

@@ -11,7 +11,7 @@ real job at each event.
 
 - Dataset: `alibaba-lingjun-dataset-2023`
 - Trace: `traces/lingjun_busiest_80_empirical_predictive.csv`
-- Result directory: `results/oracle_prism_lookahead60_225m_80_background`
+- Result directory: `results/lingjun_empirical_225m_80_tuned_with_oracle`
 - Jobs: 80
 - Topology: 128 hosts, 16 leaf switches, 4 spine switches
 - Host-leaf rate: `10Gbps`
@@ -25,12 +25,18 @@ real job at each event.
 - OraclePRISM lookahead: `60`
 - Scheduler delay penalty: `20`
 
-## Result
+## Full Comparison
 
-| Mode | Weighted Goodput | Relative To PRISM |
-|---|---:|---:|
-| OraclePRISM | 558.578255 | 1.035007 |
-| PRISM | 539.684677 | 1.000000 |
+| Mode | Weighted Goodput | Improvement vs Best Baseline | Relative To PRISM |
+|---|---:|---:|---:|
+| RollingHorizonPRISM | 562.494205 | 11.82% | 1.042262 |
+| OraclePRISM | 558.578255 | 11.05% | 1.035007 |
+| PRISM | 539.684677 | 7.29% | 1.000000 |
+| CruxLite | 503.015784 | 0.00% | 0.932055 |
+| RandomRouting | 473.642282 | -5.84% | 0.877616 |
+| ECMP | 459.222528 | -8.71% | 0.850895 |
+| Greedy | 312.469946 | -37.88% | 0.579000 |
+| FirstFit | 197.154873 | -60.81% | 0.365300 |
 
 OraclePRISM improves over PRISM by 3.50% in this background comparison.  It is
 also 11.05% above the strongest baseline from the tuned empirical evaluation,
