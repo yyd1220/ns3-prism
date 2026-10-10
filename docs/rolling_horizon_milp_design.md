@@ -10,6 +10,12 @@ prediction fields, then NS-3 replays the committed decisions through
 `MILPOracle` remains a small-scale clairvoyant upper bound. It may inspect the
 full real trace slice and must not be described as an online scheduler.
 
+`OraclePRISM` is a background experiment between these two points. It keeps the
+PRISM rolling-horizon candidate and objective structure, but replaces predicted
+synthetic jobs with real future jobs from the trace inside the configured
+lookahead window. It is used to quantify the gap between learned predictions
+and perfect future-arrival information under the same PRISM-style scheduler.
+
 ## Information Boundary
 
 At each scheduling event, `RollingHorizonPRISM` may use:
@@ -22,6 +28,11 @@ At each scheduling event, `RollingHorizonPRISM` may use:
 It must not inspect future real jobs directly. Prediction-derived synthetic jobs
 are allowed only when the prediction has enough confidence and a valid positive
 GPU-demand estimate.
+
+`OraclePRISM` intentionally relaxes this boundary for a background experiment:
+future real jobs inside the lookahead window are visible to the scheduler, but
+they remain optional soft reservations and are not written to the final
+schedule before their own arrival.
 
 ## Prediction Handling
 

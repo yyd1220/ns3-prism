@@ -59,6 +59,9 @@ arguments and text logs, rather than a Python script pretending to run NS-3.
   validation utilities for offline schedulers.
 - `tools/rolling_horizon_scheduler.py`: causally generates a
   `RollingHorizonPRISM` schedule event by event using Gurobi.
+- `tools/oracle_prism_scheduler.py`: generates an `OraclePRISM` background
+  schedule using real future jobs inside the PRISM lookahead window instead of
+  prediction-derived jobs.
 - `tools/gurobi_milp_oracle.py`: generates a small-scale clairvoyant
   `MILPOracle` schedule for optimality-gap studies.
 - `tools/schedule_schema.md`: documents the schedule CSV consumed by
@@ -195,6 +198,21 @@ Run a mixed comparison including scheduler-generated schedules:
 ```powershell
 python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_predictive.csv --out-dir E:\Prism\ns3-prism\results\rh_oracle_comparison --modes RollingHorizonPRISM MILPOracle PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 25Gbps --spine-rate 2Gbps --queue-size 2000p --packet-size 4096 --time-scale 0.0001 --rate-scale 0.08 --sim-limit 10 --stop-slack 0.5 --max-jobs 10 --timeout 240 --confidence-threshold 0.5 --proactive-lookahead-sec 60 --scheduler-time-limit-sec 5 --oracle-time-limit-sec 30 --oracle-max-delay-sec 1
 ```
+
+Run the OraclePRISM background comparison.  This keeps the PRISM lookahead
+window at 60 seconds but replaces prediction-derived synthetic jobs with real
+future jobs from the trace:
+
+```powershell
+python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --out-dir E:\Prism\ns3-prism\results\oracle_prism_lookahead60_225m_80_background --modes OraclePRISM PRISM --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 600 --confidence-threshold 0.2 --proactive-lookahead-sec 60 --oracle-prism-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 20
+```
+
+OraclePRISM background result:
+
+| Mode | Weighted Goodput | Relative To PRISM |
+|---|---:|---:|
+| OraclePRISM | 558.578255 | 1.035007 |
+| PRISM | 539.684677 | 1.000000 |
 
 Run the constrained stress comparison with the recommended empirical
 predictive trace:

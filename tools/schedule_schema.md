@@ -20,7 +20,7 @@ prediction-derived synthetic jobs.
 | `ina_root_id` | integer | ID within the root type namespace. |
 | `priority_level` | integer | Compressed priority class in `[0, priorityLevels)`. |
 | `tos` | integer | IPv4 TOS/DSCP byte used by NS-3 traffic generators. |
-| `decision` | string | Decision label such as `RH_PROACTIVE`, `RH_REACTIVE_FALLBACK`, `RH_FALLBACK`, or `MILP_ORACLE`. |
+| `decision` | string | Decision label such as `RH_PROACTIVE`, `RH_REACTIVE_FALLBACK`, `RH_FALLBACK`, `ORACLE_PRISM`, or `MILP_ORACLE`. |
 | `confidence` | float | Prediction confidence visible when the decision was made. |
 | `placement_cost` | float | Placement fragmentation cost used by the scheduler. |
 | `routing_cost` | float | Link contention cost used by the scheduler. |
@@ -31,6 +31,9 @@ prediction-derived synthetic jobs.
 ## Mode Semantics
 
 - `RollingHorizonPRISM`: causal offline decision log generated event by event.
+- `OraclePRISM`: clairvoyant PRISM-style background experiment.  It uses real
+  future jobs inside the configured lookahead window as optional soft
+  reservations, but commits only the current real arrival at each event.
 - `MILPOracle`: small-scale clairvoyant upper bound; may use the full real
   trace slice and must not be presented as a deployable online scheduler.
 - `ScheduleReplay`: NS-3 enforcement mode. It does not optimize; it only

@@ -164,6 +164,19 @@ PRISM 的收益主要来自三方面：第一，worker placement 倾向减少不
 
 需要强调的是，当前结果是在特定 80-job Lingjun trace、特定缩放参数和 225Mbps leaf-spine stress setting 下得到的。论文中不应将其外推为所有 workload、所有拓扑或真实集群部署上的普遍结论。后续实验可扩展不同窗口、不同 job counts、不同 spine bottleneck 强度、不同 confidence threshold 和不同 predictor 配置，以增强结论稳健性。
 
+### 5.6 OraclePRISM 背景实验
+
+为区分预测误差与 PRISM 调度机制本身的影响，可以引入 `OraclePRISM` 作为背景实验。`OraclePRISM` 不使用预测模块，而是在 PRISM 的 lookahead window 内直接读取 trace 中真实未来作业，并将这些真实未来作业作为 optional soft reservations 参与候选优化；调度器仍然只提交当前到达的真实作业，因此它不是 `MILPOracle` 式全局离线最优。
+
+在 `results/oracle_prism_lookahead60_225m_80_background` 中，`OraclePRISM` 使用与主实验相同的 80-job Lingjun stress 配置，并设置 Oracle lookahead 为 60 秒。结果如下：
+
+| Mode | Weighted Goodput | Relative To PRISM |
+|---|---:|---:|
+| OraclePRISM | 558.578255 | 1.035007 |
+| PRISM | 539.684677 | 1.000000 |
+
+该结果说明，在相同 PRISM-style 调度框架下，将 learned prediction 替换为 lookahead window 内的真实未来作业信息可带来约 3.50% 的额外 weighted goodput。这一实验可作为预测模块质量的背景对照，而不应被表述为可部署策略或全局最优上界。
+
 ## 6. Conclusion
 
 PRISM 当前实现展示了一条预测感知分布式训练通信调度路径：从 Lingjun GPU 作业 trace 构建、GPU-only 预测训练，到候选 placement/root/priority 优化，再到 NS-3 packet-level replay 和 weighted goodput 评估。系统实现强调因果信息边界和预测稳健性：低置信度预测不会强制影响真实作业，RollingHorizonPRISM 中的 synthetic jobs 只作为 optional soft reservations，最终 schedule 只提交真实作业决策。

@@ -184,6 +184,25 @@ def scheduler_command(args: argparse.Namespace, mode: str, schedule_path: Path, 
             "--delay-penalty",
             str(args.scheduler_delay_penalty),
         ]
+    if mode == "OraclePRISM":
+        oracle_lookahead = args.oracle_prism_lookahead_sec
+        if oracle_lookahead is None:
+            oracle_lookahead = args.proactive_lookahead_sec
+        return [
+            sys.executable,
+            str(args.prism_root / "tools" / "oracle_prism_scheduler.py"),
+            *common,
+            "--horizon-sec",
+            str(oracle_lookahead),
+            "--max-future-jobs",
+            str(args.oracle_prism_max_future_jobs),
+            "--time-limit-sec",
+            str(args.scheduler_time_limit_sec),
+            "--mip-gap",
+            str(args.scheduler_mip_gap),
+            "--delay-penalty",
+            str(args.scheduler_delay_penalty),
+        ]
     if mode == "MILPOracle":
         return [
             sys.executable,
@@ -200,7 +219,7 @@ def scheduler_command(args: argparse.Namespace, mode: str, schedule_path: Path, 
 
 
 def prepare_schedule(args: argparse.Namespace, mode: str, out_dir: Path) -> tuple[str, Path | None, dict[str, str]]:
-    if mode not in {"RollingHorizonPRISM", "MILPOracle"}:
+    if mode not in {"RollingHorizonPRISM", "OraclePRISM", "MILPOracle"}:
         return mode, None, {}
     schedule_dir = out_dir / "schedules" / mode
     schedule_path = schedule_dir / "schedule.csv"
@@ -373,6 +392,7 @@ def write_report(path: Path, args: argparse.Namespace, summaries: list[dict[str,
         "## Policy Definitions",
         "",
         "- `RollingHorizonPRISM`: causal offline rolling-horizon scheduler using arrived jobs, active state, waiting queue, and prediction-derived synthetic jobs only.",
+        "- `OraclePRISM`: clairvoyant PRISM-style background experiment using real future jobs inside the lookahead window instead of prediction-derived synthetic jobs; only the current real arrival is committed at each event.",
         "- `MILPOracle`: small-scale clairvoyant Gurobi upper bound; not a deployable online scheduler.",
         "- `PRISM`: trace-driven worker placement when available, INA root on a leaf for rack-local jobs or least-loaded spine for cross-leaf jobs, with DSCP/TOS priority for predicted high-impact jobs.",
         "- `FirstFit`: simple contiguous worker placement from the trace source node, parameter-server host sink, best-effort TOS.",
@@ -426,6 +446,8 @@ def main() -> None:
     parser.add_argument("--scheduler-time-limit-sec", type=float, default=5.0)
     parser.add_argument("--scheduler-mip-gap", type=float, default=0.05)
     parser.add_argument("--scheduler-delay-penalty", type=float, default=10.0)
+    parser.add_argument("--oracle-prism-lookahead-sec", type=float)
+    parser.add_argument("--oracle-prism-max-future-jobs", type=int, default=0)
     parser.add_argument("--oracle-time-limit-sec", type=float, default=30.0)
     parser.add_argument("--oracle-mip-gap", type=float, default=0.02)
     parser.add_argument("--oracle-max-delay-sec", type=float, default=600.0)
