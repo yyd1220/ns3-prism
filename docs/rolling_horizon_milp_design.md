@@ -22,6 +22,14 @@ visible as an optional soft reservation. It is a stronger information-boundary
 ablation than `OraclePRISM`, but it still commits only the current real arrival
 and therefore is not a global offline optimum.
 
+`GlobalOraclePRISM` is the offline upper-bound approximation for the current
+PRISM candidate family. It loads the complete trace slice, builds PRISM-style
+placement/root/start-time candidates for every job, and solves one joint MILP
+before replay. The implementation uses GPU capacity as a hard constraint and
+link pressure as a soft objective term, because the NS-3 replay models
+oversubscription through packet-level contention rather than through MILP
+infeasibility.
+
 ## Information Boundary
 
 At each scheduling event, `RollingHorizonPRISM` may use:
@@ -44,6 +52,10 @@ schedule before their own arrival.
 visible, independent of the configured lookahead window. These jobs remain
 optional soft reservations; the final schedule still contains one committed
 real-job decision per arrival event.
+
+`GlobalOraclePRISM` fully relaxes the causal boundary for an upper-bound study:
+all loaded jobs are visible at once and all committed schedule rows are chosen
+jointly. It is not deployable and should not be compared as an online policy.
 
 ## Prediction Handling
 

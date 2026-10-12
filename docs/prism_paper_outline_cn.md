@@ -142,6 +142,7 @@ WeightedGoodput = sum_j Goodput_j * Intensity_j
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
+| GlobalOraclePRISM | 567.939687 | 12.91% |
 | RollingHorizonPRISM | 562.494205 | 11.82% |
 | OraclePRISM | 558.578255 | 11.05% |
 | FullOraclePRISM | 557.732910 | 10.88% |
@@ -152,7 +153,7 @@ WeightedGoodput = sum_j Goodput_j * Intensity_j
 | RandomRouting | 473.642282 | -5.84% |
 | CruxLite | 503.015784 | 0.00% |
 
-最强 baseline 为 `CruxLite`。在该配置下，`PRISM` 相对最强 baseline 提升 7.29%，`FullOraclePRISM` 提升 10.88%，`OraclePRISM` 提升 11.05%，`RollingHorizonPRISM` 提升 11.82%，均满足相对所有 baseline 至少 5% 提升的要求。旧 predictive-trace checkpoint 中 `RollingHorizonPRISM` 为 562.191561、`PRISM` 为 531.948351，可作为历史对照；论文主结果应优先采用 empirical predictive trace 的 tuned 完整重跑结果。
+最强 baseline 为 `CruxLite`。在该配置下，`PRISM` 相对最强 baseline 提升 7.29%，`FullOraclePRISM` 提升 10.88%，`OraclePRISM` 提升 11.05%，`RollingHorizonPRISM` 提升 11.82%，`GlobalOraclePRISM` 提升 12.91%，均满足相对所有 baseline 至少 5% 提升的要求。旧 predictive-trace checkpoint 中 `RollingHorizonPRISM` 为 562.191561、`PRISM` 为 531.948351，可作为历史对照；论文主结果应优先采用 empirical predictive trace 的 tuned 完整重跑结果。
 
 ### 5.4 预测模块优化结果
 
@@ -168,19 +169,20 @@ PRISM 的收益主要来自三方面：第一，worker placement 倾向减少不
 
 ### 5.6 OraclePRISM 背景实验
 
-为区分预测误差与 PRISM 调度机制本身的影响，可以引入 `OraclePRISM` 与 `FullOraclePRISM` 作为背景实验。`OraclePRISM` 不使用预测模块，而是在 PRISM 的 lookahead window 内直接读取 trace 中真实未来作业，并将这些真实未来作业作为 optional soft reservations 参与候选优化。`FullOraclePRISM` 进一步移除 lookahead-window 限制，使调度器在每个到达事件处都能看到当前 trace slice 中所有尚未到达作业。二者仍然只提交当前到达的真实作业，因此都不是 `MILPOracle` 式全局离线最优。
+为区分预测误差与 PRISM 调度机制本身的影响，可以引入 `OraclePRISM`、`FullOraclePRISM` 与 `GlobalOraclePRISM` 作为背景实验。`OraclePRISM` 不使用预测模块，而是在 PRISM 的 lookahead window 内直接读取 trace 中真实未来作业，并将这些真实未来作业作为 optional soft reservations 参与候选优化。`FullOraclePRISM` 进一步移除 lookahead-window 限制，使调度器在每个到达事件处都能看到当前 trace slice 中所有尚未到达作业。二者仍然只提交当前到达的真实作业，因此都不是 `MILPOracle` 式全局离线最优。`GlobalOraclePRISM` 则一次性读取完整 trace slice，对所有作业联合生成 schedule，是当前 PRISM 候选空间内的离线 upper-bound approximation。
 
-在 `results/lingjun_empirical_225m_80_tuned_with_full_oracle` 中，`OraclePRISM` 和 `FullOraclePRISM` 被放入完整比较表，并使用与主实验相同的 80-job Lingjun stress 配置，窗口版 Oracle lookahead 设置为 60 秒。结果排序如下：
+在 `results/lingjun_empirical_225m_80_tuned_with_full_oracle` 与 `results/lingjun_empirical_225m_80_global_oracle_active` 中，`OraclePRISM`、`FullOraclePRISM` 和 `GlobalOraclePRISM` 被放入完整比较表，并使用与主实验相同的 80-job Lingjun stress 配置，窗口版 Oracle lookahead 设置为 60 秒。结果排序如下：
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline | Relative To PRISM |
 |---|---:|---:|---:|
+| GlobalOraclePRISM | 567.939687 | 12.91% | 1.052357 |
 | RollingHorizonPRISM | 562.494205 | 11.82% | 1.042262 |
 | OraclePRISM | 558.578255 | 11.05% | 1.035007 |
 | FullOraclePRISM | 557.732910 | 10.88% | 1.033442 |
 | PRISM | 539.684677 | 7.29% | 1.000000 |
 | CruxLite | 503.015784 | 0.00% | 0.932055 |
 
-该结果说明，在相同 PRISM-style 调度框架下，将 learned prediction 替换为 lookahead window 内的真实未来作业信息可带来约 3.50% 的额外 weighted goodput。`FullOraclePRISM` 相对 PRISM 提升 3.34%，但略低于 60 秒窗口版 `OraclePRISM`，说明在当前 soft-reservation objective 下，更多未来信息不必然构成单调收益；全未来作业会改变当前事件的局部候选选择，并可能在 packet-level replay 中带来轻微负面影响。该实验可作为信息边界 ablation，而不应被表述为可部署策略或全局最优上界。
+该结果说明，在相同 PRISM-style 调度框架下，将 learned prediction 替换为 lookahead window 内的真实未来作业信息可带来约 3.50% 的额外 weighted goodput。`FullOraclePRISM` 相对 PRISM 提升 3.34%，但略低于 60 秒窗口版 `OraclePRISM`，说明在当前 soft-reservation objective 下，更多未来信息不必然构成单调收益；全未来作业会改变当前事件的局部候选选择，并可能在 packet-level replay 中带来轻微负面影响。`GlobalOraclePRISM` 通过一次性联合调度所有作业达到 567.939687，是当前候选削减实现下的 upper-bound approximation，而非可部署策略。
 
 ## 6. Conclusion
 

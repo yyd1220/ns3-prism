@@ -206,6 +206,33 @@ def scheduler_command(args: argparse.Namespace, mode: str, schedule_path: Path, 
         if mode == "FullOraclePRISM":
             command.append("--full-future")
         return command
+    if mode == "GlobalOraclePRISM":
+        command = [
+            sys.executable,
+            str(args.prism_root / "tools" / "global_oracle_prism_scheduler.py"),
+            *common,
+            "--proactive-lookahead-sec",
+            str(args.proactive_lookahead_sec),
+            "--global-oracle-time-limit-sec",
+            str(args.global_oracle_time_limit_sec),
+            "--global-oracle-mip-gap",
+            str(args.global_oracle_mip_gap),
+            "--global-oracle-max-delay-sec",
+            str(args.global_oracle_max_delay_sec),
+            "--global-oracle-max-base-candidates",
+            str(args.global_oracle_max_base_candidates),
+            "--global-oracle-max-start-options",
+            str(args.global_oracle_max_start_options),
+            "--global-oracle-delay-penalty",
+            str(args.global_oracle_delay_penalty),
+            "--global-oracle-completion-penalty",
+            str(args.global_oracle_completion_penalty),
+            "--global-oracle-link-pressure-penalty",
+            str(args.global_oracle_link_pressure_penalty),
+        ]
+        if args.global_oracle_hard_link_capacity:
+            command.append("--global-oracle-hard-link-capacity")
+        return command
     if mode == "MILPOracle":
         return [
             sys.executable,
@@ -222,7 +249,7 @@ def scheduler_command(args: argparse.Namespace, mode: str, schedule_path: Path, 
 
 
 def prepare_schedule(args: argparse.Namespace, mode: str, out_dir: Path) -> tuple[str, Path | None, dict[str, str]]:
-    if mode not in {"RollingHorizonPRISM", "OraclePRISM", "FullOraclePRISM", "MILPOracle"}:
+    if mode not in {"RollingHorizonPRISM", "OraclePRISM", "FullOraclePRISM", "GlobalOraclePRISM", "MILPOracle"}:
         return mode, None, {}
     schedule_dir = out_dir / "schedules" / mode
     schedule_path = schedule_dir / "schedule.csv"
@@ -397,6 +424,7 @@ def write_report(path: Path, args: argparse.Namespace, summaries: list[dict[str,
         "- `RollingHorizonPRISM`: causal offline rolling-horizon scheduler using arrived jobs, active state, waiting queue, and prediction-derived synthetic jobs only.",
         "- `OraclePRISM`: clairvoyant PRISM-style background experiment using real future jobs inside the lookahead window instead of prediction-derived synthetic jobs; only the current real arrival is committed at each event.",
         "- `FullOraclePRISM`: full-future PRISM-style background experiment using all later real trace jobs as optional soft reservations; only the current real arrival is committed at each event.",
+        "- `GlobalOraclePRISM`: full-trace offline PRISM-style upper-bound approximation; all jobs are jointly scheduled by one candidate-reduced MILP before replay.",
         "- `MILPOracle`: small-scale clairvoyant Gurobi upper bound; not a deployable online scheduler.",
         "- `PRISM`: trace-driven worker placement when available, INA root on a leaf for rack-local jobs or least-loaded spine for cross-leaf jobs, with DSCP/TOS priority for predicted high-impact jobs.",
         "- `FirstFit`: simple contiguous worker placement from the trace source node, parameter-server host sink, best-effort TOS.",
@@ -452,6 +480,15 @@ def main() -> None:
     parser.add_argument("--scheduler-delay-penalty", type=float, default=10.0)
     parser.add_argument("--oracle-prism-lookahead-sec", type=float)
     parser.add_argument("--oracle-prism-max-future-jobs", type=int, default=0)
+    parser.add_argument("--global-oracle-time-limit-sec", type=float, default=120.0)
+    parser.add_argument("--global-oracle-mip-gap", type=float, default=0.05)
+    parser.add_argument("--global-oracle-max-delay-sec", type=float, default=1.0)
+    parser.add_argument("--global-oracle-max-base-candidates", type=int, default=10)
+    parser.add_argument("--global-oracle-max-start-options", type=int, default=16)
+    parser.add_argument("--global-oracle-delay-penalty", type=float, default=20.0)
+    parser.add_argument("--global-oracle-completion-penalty", type=float, default=0.01)
+    parser.add_argument("--global-oracle-link-pressure-penalty", type=float, default=1.0)
+    parser.add_argument("--global-oracle-hard-link-capacity", action="store_true")
     parser.add_argument("--oracle-time-limit-sec", type=float, default=30.0)
     parser.add_argument("--oracle-mip-gap", type=float, default=0.02)
     parser.add_argument("--oracle-max-delay-sec", type=float, default=600.0)

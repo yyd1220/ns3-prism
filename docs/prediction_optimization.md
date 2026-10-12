@@ -50,6 +50,7 @@ parameters are `confidenceThreshold=0.2` and `scheduler-delay-penalty=20`.
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
+| GlobalOraclePRISM | 567.939687 | 12.91% |
 | RollingHorizonPRISM | 562.494205 | 11.82% |
 | OraclePRISM | 558.578255 | 11.05% |
 | FullOraclePRISM | 557.732910 | 10.88% |
@@ -73,6 +74,9 @@ job in the loaded trace slice as an optional soft reservation. It reaches
 557.732910 weighted goodput, slightly below the 60-second-window
 `OraclePRISM`; therefore it should be interpreted as an information-boundary
 ablation inside PRISM's soft-reservation objective, not as a global upper bound.
+`GlobalOraclePRISM` is the full-trace offline PRISM-style upper-bound
+approximation. It jointly schedules all 80 loaded jobs and reaches 567.939687
+weighted goodput without rerunning unchanged baselines.
 
 ## Commands
 

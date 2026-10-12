@@ -62,6 +62,9 @@ arguments and text logs, rather than a Python script pretending to run NS-3.
 - `tools/oracle_prism_scheduler.py`: generates an `OraclePRISM` background
   schedule using real future jobs inside the PRISM lookahead window instead of
   prediction-derived jobs.
+- `tools/global_oracle_prism_scheduler.py`: generates a full-trace
+  `GlobalOraclePRISM` upper-bound approximation by jointly scheduling all
+  loaded jobs with a candidate-reduced MILP.
 - `tools/gurobi_milp_oracle.py`: generates a small-scale clairvoyant
   `MILPOracle` schedule for optimality-gap studies.
 - `tools/schedule_schema.md`: documents the schedule CSV consumed by
@@ -212,6 +215,7 @@ Oracle background full comparison result:
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
+| GlobalOraclePRISM | 567.939687 | 12.91% |
 | RollingHorizonPRISM | 562.494205 | 11.82% |
 | OraclePRISM | 558.578255 | 11.05% |
 | FullOraclePRISM | 557.732910 | 10.88% |
@@ -221,6 +225,13 @@ Oracle background full comparison result:
 | ECMP | 459.222528 | -8.71% |
 | Greedy | 312.469946 | -37.88% |
 | FirstFit | 197.154873 | -60.81% |
+
+`GlobalOraclePRISM` is run separately because it only adds a new upper-bound
+approximation and does not require rerunning unchanged baselines:
+
+```powershell
+python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --out-dir E:\Prism\ns3-prism\results\lingjun_empirical_225m_80_global_oracle_active --modes GlobalOraclePRISM --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 900 --confidence-threshold 0.2 --proactive-lookahead-sec 60 --global-oracle-time-limit-sec 120 --global-oracle-mip-gap 0.05 --global-oracle-max-delay-sec 20 --global-oracle-max-base-candidates 8 --global-oracle-max-start-options 16 --global-oracle-delay-penalty 20 --global-oracle-completion-penalty 0.01 --global-oracle-link-pressure-penalty 1
+```
 
 Run the constrained stress comparison with the recommended empirical
 predictive trace:
