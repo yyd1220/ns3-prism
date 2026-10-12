@@ -45,13 +45,14 @@ the prediction fields over the previous predictive trace:
 
 Using the empirical predictive trace, the full 225Mbps / 80-job stress
 evaluation was rerun across all policies in
-`results/lingjun_empirical_225m_80_tuned_with_oracle`. The tuned control
+`results/lingjun_empirical_225m_80_tuned_with_full_oracle`. The tuned control
 parameters are `confidenceThreshold=0.2` and `scheduler-delay-penalty=20`.
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
 | RollingHorizonPRISM | 562.494205 | 11.82% |
 | OraclePRISM | 558.578255 | 11.05% |
+| FullOraclePRISM | 557.732910 | 10.88% |
 | PRISM | 539.684677 | 7.29% |
 | FirstFit | 197.154873 | -60.81% |
 | Greedy | 312.469946 | -37.88% |
@@ -67,6 +68,11 @@ the empirical-trace confidence threshold and rolling-horizon delay penalty.
 `OraclePRISM` sits between these two variants: it improves over PRISM by 3.50%
 when learned predictions are replaced by real future jobs inside the 60-second
 lookahead window, but remains slightly below RollingHorizonPRISM.
+`FullOraclePRISM` removes the lookahead-window cutoff and uses every later real
+job in the loaded trace slice as an optional soft reservation. It reaches
+557.732910 weighted goodput, slightly below the 60-second-window
+`OraclePRISM`; therefore it should be interpreted as an information-boundary
+ablation inside PRISM's soft-reservation objective, not as a global upper bound.
 
 ## Commands
 

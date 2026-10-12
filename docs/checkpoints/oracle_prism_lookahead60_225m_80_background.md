@@ -50,8 +50,7 @@ prediction fields, but the gain is smaller than the gap between PRISM and the
 best baseline. The result should be presented as a background study of
 prediction quality, not as a deployable scheduler.
 
-An unbounded full-future OraclePRISM run is supported by setting
-`--oracle-prism-lookahead-sec` very large and leaving
-`--oracle-prism-max-future-jobs=0`, but it is significantly more expensive on
-the 80-job stress trace because each arrival can introduce many optional
-future-job candidates.
+The unbounded full-future variant is now exposed as `FullOraclePRISM` in
+`tools/run_experiments.py`. It is significantly more expensive on the 80-job
+stress trace because each arrival can introduce many optional future-job
+candidates.

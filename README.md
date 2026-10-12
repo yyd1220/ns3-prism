@@ -199,20 +199,22 @@ Run a mixed comparison including scheduler-generated schedules:
 python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_predictive.csv --out-dir E:\Prism\ns3-prism\results\rh_oracle_comparison --modes RollingHorizonPRISM MILPOracle PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 25Gbps --spine-rate 2Gbps --queue-size 2000p --packet-size 4096 --time-scale 0.0001 --rate-scale 0.08 --sim-limit 10 --stop-slack 0.5 --max-jobs 10 --timeout 240 --confidence-threshold 0.5 --proactive-lookahead-sec 60 --scheduler-time-limit-sec 5 --oracle-time-limit-sec 30 --oracle-max-delay-sec 1
 ```
 
-Run the OraclePRISM background comparison.  This keeps the PRISM lookahead
-window at 60 seconds but replaces prediction-derived synthetic jobs with real
-future jobs from the trace:
+Run the OraclePRISM background comparison. `OraclePRISM` keeps the PRISM
+lookahead window at 60 seconds but replaces prediction-derived synthetic jobs
+with real future jobs from the trace. `FullOraclePRISM` removes that lookahead
+cutoff and exposes every later real trace job as an optional soft reservation:
 
 ```powershell
-python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --out-dir E:\Prism\ns3-prism\results\lingjun_empirical_225m_80_tuned_with_oracle --modes OraclePRISM RollingHorizonPRISM PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 600 --confidence-threshold 0.2 --proactive-lookahead-sec 60 --oracle-prism-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 20
+python E:\Prism\ns3-prism\tools\run_experiments.py --skip-build --trace E:\Prism\ns3-prism\traces\lingjun_busiest_80_empirical_predictive.csv --out-dir E:\Prism\ns3-prism\results\lingjun_empirical_225m_80_tuned_with_full_oracle --modes FullOraclePRISM OraclePRISM RollingHorizonPRISM PRISM FirstFit Greedy ECMP RandomRouting CruxLite --hosts 128 --leafs 16 --spines 4 --host-rate 10Gbps --spine-rate 225Mbps --queue-size 100p --packet-size 32768 --time-scale 0.00005 --rate-scale 0.15 --sim-limit 20 --stop-slack 0.5 --max-jobs 80 --timeout 1200 --confidence-threshold 0.2 --proactive-lookahead-sec 60 --oracle-prism-lookahead-sec 60 --scheduler-time-limit-sec 5 --scheduler-delay-penalty 20
 ```
 
-OraclePRISM full comparison result:
+Oracle background full comparison result:
 
 | Mode | Weighted Goodput | Improvement vs Best Baseline |
 |---|---:|---:|
 | RollingHorizonPRISM | 562.494205 | 11.82% |
 | OraclePRISM | 558.578255 | 11.05% |
+| FullOraclePRISM | 557.732910 | 10.88% |
 | PRISM | 539.684677 | 7.29% |
 | CruxLite | 503.015784 | 0.00% |
 | RandomRouting | 473.642282 | -5.84% |

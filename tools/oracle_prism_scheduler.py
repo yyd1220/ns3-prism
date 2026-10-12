@@ -33,11 +33,12 @@ def oracle_future_jobs(
     current_time: float,
     config: SchedulerConfig,
     max_future_jobs: int,
+    full_future: bool,
 ) -> list[Job]:
     horizon = current_time + config.proactive_lookahead_sec
     selected: list[Job] = []
     for future in jobs[current_index + 1 :]:
-        if future.submit_sec > horizon:
+        if not full_future and future.submit_sec > horizon:
             break
         selected.append(
             replace(
@@ -55,6 +56,8 @@ def oracle_future_jobs(
 
 
 def generate_schedule(args: argparse.Namespace, gp: object) -> tuple[list[ScheduleEntry], list[dict[str, object]], SchedulerConfig, list[Job]]:
+    mode_name = "FullOraclePRISM" if args.full_future else "OraclePRISM"
+    decision_label = "FULL_ORACLE_PRISM" if args.full_future else "ORACLE_PRISM"
     config = SchedulerConfig(
         hosts=args.hosts,
         leafs=args.leafs,
@@ -93,7 +96,7 @@ def generate_schedule(args: argparse.Namespace, gp: object) -> tuple[list[Schedu
         active_jobs = [active for active in active_jobs if active.job_id in active_ids]
         waiting.append(job)
 
-        future_jobs = oracle_future_jobs(jobs, index, current_time, config, args.max_future_jobs)
+        future_jobs = oracle_future_jobs(jobs, index, current_time, config, args.max_future_jobs, args.full_future)
         visible_jobs = list(waiting)
         solve_jobs = visible_jobs + future_jobs
         future_ids = {future.job_id for future in future_jobs}
@@ -135,7 +138,7 @@ def generate_schedule(args: argparse.Namespace, gp: object) -> tuple[list[Schedu
         entry = selected_by_id[job.job_id]
         committed_entry = clone_entry(
             entry,
-            decision="ORACLE_PRISM",
+            decision=decision_label,
             confidence=1.0,
             admission_delay_sec=max(0.0, entry.effective_start_sec - job.submit_sec),
         )
@@ -146,10 +149,11 @@ def generate_schedule(args: argparse.Namespace, gp: object) -> tuple[list[Schedu
 
         metadata_rows.append(
             {
-                "mode": "OraclePRISM",
+                "mode": mode_name,
                 "event_time_sec": f"{current_time:.6f}",
                 "visible_waiting_jobs": len(visible_jobs),
                 "oracle_future_jobs": len(future_jobs),
+                "full_future": "true" if args.full_future else "false",
                 "used_future_real_jobs": "true",
                 "committed_jobs": 1,
                 **meta,
@@ -174,6 +178,7 @@ def main() -> int:
     parser.add_argument("--confidence-threshold", type=float, default=0.0)
     parser.add_argument("--horizon-sec", type=float, default=60.0)
     parser.add_argument("--max-future-jobs", type=int, default=0)
+    parser.add_argument("--full-future", action="store_true")
     parser.add_argument("--alpha-placement", type=float, default=1.0)
     parser.add_argument("--beta-routing", type=float, default=1.0)
     parser.add_argument("--gamma-ina", type=float, default=0.5)

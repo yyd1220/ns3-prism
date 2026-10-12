@@ -184,11 +184,11 @@ def scheduler_command(args: argparse.Namespace, mode: str, schedule_path: Path, 
             "--delay-penalty",
             str(args.scheduler_delay_penalty),
         ]
-    if mode == "OraclePRISM":
+    if mode in {"OraclePRISM", "FullOraclePRISM"}:
         oracle_lookahead = args.oracle_prism_lookahead_sec
         if oracle_lookahead is None:
             oracle_lookahead = args.proactive_lookahead_sec
-        return [
+        command = [
             sys.executable,
             str(args.prism_root / "tools" / "oracle_prism_scheduler.py"),
             *common,
@@ -203,6 +203,9 @@ def scheduler_command(args: argparse.Namespace, mode: str, schedule_path: Path, 
             "--delay-penalty",
             str(args.scheduler_delay_penalty),
         ]
+        if mode == "FullOraclePRISM":
+            command.append("--full-future")
+        return command
     if mode == "MILPOracle":
         return [
             sys.executable,
@@ -219,7 +222,7 @@ def scheduler_command(args: argparse.Namespace, mode: str, schedule_path: Path, 
 
 
 def prepare_schedule(args: argparse.Namespace, mode: str, out_dir: Path) -> tuple[str, Path | None, dict[str, str]]:
-    if mode not in {"RollingHorizonPRISM", "OraclePRISM", "MILPOracle"}:
+    if mode not in {"RollingHorizonPRISM", "OraclePRISM", "FullOraclePRISM", "MILPOracle"}:
         return mode, None, {}
     schedule_dir = out_dir / "schedules" / mode
     schedule_path = schedule_dir / "schedule.csv"
@@ -393,6 +396,7 @@ def write_report(path: Path, args: argparse.Namespace, summaries: list[dict[str,
         "",
         "- `RollingHorizonPRISM`: causal offline rolling-horizon scheduler using arrived jobs, active state, waiting queue, and prediction-derived synthetic jobs only.",
         "- `OraclePRISM`: clairvoyant PRISM-style background experiment using real future jobs inside the lookahead window instead of prediction-derived synthetic jobs; only the current real arrival is committed at each event.",
+        "- `FullOraclePRISM`: full-future PRISM-style background experiment using all later real trace jobs as optional soft reservations; only the current real arrival is committed at each event.",
         "- `MILPOracle`: small-scale clairvoyant Gurobi upper bound; not a deployable online scheduler.",
         "- `PRISM`: trace-driven worker placement when available, INA root on a leaf for rack-local jobs or least-loaded spine for cross-leaf jobs, with DSCP/TOS priority for predicted high-impact jobs.",
         "- `FirstFit`: simple contiguous worker placement from the trace source node, parameter-server host sink, best-effort TOS.",

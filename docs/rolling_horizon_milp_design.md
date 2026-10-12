@@ -16,6 +16,12 @@ synthetic jobs with real future jobs from the trace inside the configured
 lookahead window. It is used to quantify the gap between learned predictions
 and perfect future-arrival information under the same PRISM-style scheduler.
 
+`FullOraclePRISM` keeps the same PRISM-style scheduler, but removes the
+lookahead-window cutoff: at each arrival event, every later real trace job is
+visible as an optional soft reservation. It is a stronger information-boundary
+ablation than `OraclePRISM`, but it still commits only the current real arrival
+and therefore is not a global offline optimum.
+
 ## Information Boundary
 
 At each scheduling event, `RollingHorizonPRISM` may use:
@@ -33,6 +39,11 @@ GPU-demand estimate.
 future real jobs inside the lookahead window are visible to the scheduler, but
 they remain optional soft reservations and are not written to the final
 schedule before their own arrival.
+
+`FullOraclePRISM` relaxes the boundary further by making all later real jobs
+visible, independent of the configured lookahead window. These jobs remain
+optional soft reservations; the final schedule still contains one committed
+real-job decision per arrival event.
 
 ## Prediction Handling
 
